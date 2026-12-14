@@ -1,6 +1,6 @@
 # Fűtési statisztika
 
-Két zónás, helyi Home Assistant műszerfal-kártya, a V16 alapján.
+Két zónás, helyi Home Assistant műszerfal-kártya, a V17 funkcióival.
 
 ## Telepítés HACS segítségével
 
@@ -28,3 +28,8 @@ A későbbi verziókhoz frissítsd ugyanazt a JavaScript fájlt a tárolóban, �
 Az első kiadás javasolt verziószáma: v16.0.0.
 
 A rövid, tíz percnél rövidebb, azonos állapotokkal határolt fűtési adathiányokat a kártya becsléssel pótolja és jelöli. A fűtési igény eltérhet a gázégő tényleges üzemidejétől.
+
+## V17 – újdonságok
+
+- Kattintható havi fűtési naptár, napi kazánigénnyel és becslésjelöléssel.
+- Hasonló időjárású napok összevetése az előző 30 napból, azonos napszakban, kültérben ±1 °C, a két zóna mért és célhőfokában ±0,5 °C eltéréssel. A hőmérsékleti átlagokhoz legalább 95% adatelérhetőség szükséges. A mutató fűtési igényidőt, nem gázfogyasztást mér.
