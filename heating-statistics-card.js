@@ -391,7 +391,7 @@ class HeatingStatisticsCard extends HTMLElement{
  return '<section><strong>'+names[i]+' · '+(past?this.date:tr("ma","today"))+'</strong>'+line('Minimum / maximum',fmt(min)+' / '+fmt(max))+line(tr("Átlag","Average"),fmt(sum/time))+line(tr("Hányszor kért fűtést a termosztát?","Number of heat requests"),day.starts[i]??'—')+line(tr("Egy fűtési ciklus átlagos hossza","Average heating cycle length"),cycle(heat[i]))+line(tr("1 °C-os felmelegedés átlagos ideje","Average time to warm by 1 °C"),rise(i))+line(tr("Átlagos lehűlés két fűtés között","Average cooling between heating cycles"),dt>=H?(cool*H/dt).toFixed(2).replace('.',english?'.':',')+tr(" °C/óra"," °C/hour"):'—')+residual(i,a)+'</section>'
  }).join('');
  this.shadowRoot.innerHTML=`<style>
- :host{display:block;background:#0a1220;color:#f1f5fb;font:15px/1.5 system-ui;min-height:100vh}
+ :host{display:block;background:transparent;color:#f1f5fb;font:15px/1.5 system-ui;min-height:100vh}
  main{max-width:1220px;margin:auto;padding:18px}h2{font-size:clamp(20px,3vw,30px);margin:0 0 16px}
  section{background:linear-gradient(125deg,#1b293d,#131e30);border:1px solid #304057;border-radius:20px;padding:18px;min-width:0}
  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}.two{grid-template-columns:1fr 1fr;margin-top:14px}
