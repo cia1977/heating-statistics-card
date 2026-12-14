@@ -58,3 +58,9 @@ language: en
 The keys remain unchanged for backward compatibility. Optional `foldszint_jel` and `emelet_jel` can specify separate binary heat-demand entities. Omit `language` to follow the HA interface language automatically. English uses decimal points, localized dates and English duration units.
 
 Heat demand is not actual burner runtime or measured energy consumption. Short gaps under ten minutes bounded by identical heating states are estimated and marked.
+
+## V19 – Intelligens fűtéselemzés / Intelligent heating analysis
+
+Új, kétnyelvű elemzőpanel a kiválasztott naphoz: túl hideg/meleg időszakok, továbbmelegedés, rövid termosztátigények és a zónák lehűlésének összevetése. Minimum 4 óra és 90% adatelérhetőség szükséges az ajánlásokhoz; az egyes mutatók további minimum mintaszámot igényelnek. A küszöbök tájékoztató jellegűek, nem gyártói előírások. A becsült fűtési igényeket az elemzés nem használja. A kártya nem módosítja a termosztátokat.
+
+New bilingual advisory panel for the selected day: cold/warm periods, residual heating, short thermostat heat requests and comparative zone cooling. Recommendations require at least 4 hours and 90% data coverage, with additional sample requirements per indicator. Thresholds are illustrative heuristics, not manufacturer specifications. Estimated heat demand is excluded from analysis. No thermostat settings are changed. No YAML changes are required.
