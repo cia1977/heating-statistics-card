@@ -1,6 +1,6 @@
 # Fűtési statisztika
 
-Két zónás, helyi Home Assistant műszerfal-kártya, a V17 funkcióival.
+Két zónás, helyi Home Assistant műszerfal-kártya, a V18 funkcióival. Magyar és angol nyelven.
 
 ## Telepítés HACS segítségével
 
@@ -25,11 +25,36 @@ Opcionális: `foldszint_jel` és `emelet_jel` külön fűtési igényjelhez.
 
 A későbbi verziókhoz frissítsd ugyanazt a JavaScript fájlt a tárolóban, és készíts új GitHub-kiadást. A HACS frissíti a telepített fájlt. A kártyatípus marad `custom:heating-statistics-card`.
 
-Az első kiadás javasolt verziószáma: v16.0.0.
-
 A rövid, tíz percnél rövidebb, azonos állapotokkal határolt fűtési adathiányokat a kártya becsléssel pótolja és jelöli. A fűtési igény eltérhet a gázégő tényleges üzemidejétől.
 
 ## V17 – újdonságok
 
 - Kattintható havi fűtési naptár, napi kazánigénnyel és becslésjelöléssel.
 - Hasonló időjárású napok összevetése az előző 30 napból, azonos napszakban, kültérben ±1 °C, a két zóna mért és célhőfokában ±0,5 °C eltéréssel. A hőmérsékleti átlagokhoz legalább 95% adatelérhetőség szükséges. A mutató fűtési igényidőt, nem gázfogyasztást mér.
+
+
+## V18 – nyelvválasztás / Language selection
+
+A kártya automatikusan követi a Home Assistant felületének nyelvét: magyar nyelvnél magyar, más nyelveknél angol. A nyelv felülbírálható az opcionális `language: hu` vagy `language: en` beállítással. A meglévő YAML és entitások változatlanul működnek.
+
+## Heating Statistics Card — English
+
+A two-zone Home Assistant dashboard card showing temperature history, heat demand, comfort, residual heating, a daily heating calendar and comparisons in similar weather.
+
+### Installation
+
+1. In HACS / Marketplace, add `https://github.com/cia1977/heating-statistics-card` as a custom Dashboard repository.
+2. Install the card and reload your browser.
+3. Add the card to a panel dashboard, using your own entity IDs:
+
+```yaml
+type: custom:heating-statistics-card
+foldszint: climate.ground_floor
+emelet: climate.upper_floor
+kulter: weather.home
+language: en
+```
+
+The keys remain unchanged for backward compatibility. Optional `foldszint_jel` and `emelet_jel` can specify separate binary heat-demand entities. Omit `language` to follow the HA interface language automatically. English uses decimal points, localized dates and English duration units.
+
+Heat demand is not actual burner runtime or measured energy consumption. Short gaps under ten minutes bounded by identical heating states are estimated and marked.
