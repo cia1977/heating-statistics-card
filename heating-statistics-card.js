@@ -51,6 +51,32 @@ function summary(z,a,b){
  for(let [l,r] of active.sort((x,y)=>x[0]-y[0])){sum+=Math.max(0,r-Math.max(right,l));right=Math.max(right,r)}
  return {totals,observedTotals,starts,sum:valid?sum:null,observedSum:observedTotals.some(num)?sum:null}
 }
+function representativeAverage(series,a,b){
+ let total=0,known=0;
+ for(const [l,r,v] of series){
+  const ms=Math.max(0,Math.min(b,r)-Math.max(a,l));
+  if(num(v)&&ms>0){total+=v*ms;known+=ms}
+ }
+ return known>0&&known>=(b-a)*.95?total/known:null;
+}
+function equivalentHeatingDays(heat,outdoor,indoor,targets,a,b,previousBounds){
+ const profile=(left,right)=>({
+  time:summary(heat,left,right).sum,
+  outside:representativeAverage(outdoor,left,right),
+  inside:indoor.map(series=>representativeAverage(series,left,right)),
+  targets:targets.map(series=>representativeAverage(series,left,right))
+ });
+ const current=profile(a,b);
+ const complete=p=>[p.time,p.outside,...p.inside,...p.targets].every(num);
+ if(b-a<4*H||!complete(current))return {current,matches:[]};
+ const matches=[];
+ for(const [left,right] of previousBounds){
+  if(Math.abs((right-left)-(b-a))>60000)continue;
+  const sample=profile(left,right);
+  if(complete(sample)&&Math.abs(sample.outside-current.outside)<=1&&sample.inside.every((v,i)=>Math.abs(v-current.inside[i])<=.5)&&sample.targets.every((v,i)=>Math.abs(v-current.targets[i])<=.5))matches.push({...sample,a:left,b:right});
+ }
+ return {current,matches};
+}
 function dateKey(t){let d=new Date(t);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function merged(z,a,b){
  const edges=[...new Set([a,b,...z.flatMap(seq=>seq.flatMap(([l,r])=>[l,r])).filter(t=>t>a&&t<b)])].sort((a,b)=>a-b);
@@ -296,6 +322,32 @@ class HeatingStatisticsCard extends HTMLElement{
  let a=midnight(today,-n),b=midnight(a,1);
  daily.push({a,temp:average(a,b),sum:summary(heat,a,b).sum})
  }
+ const monthLabel=dat.toLocaleDateString('hu-HU',{year:'numeric',month:'long'});
+ const dayCount=new Date(year,month+1,0).getDate(),firstWeekday=(new Date(month0).getDay()+6)%7;
+ const compactDuration=ms=>{const m=Math.round(ms/60000);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+ const actualToday=midnight(Date.now(),0);
+ const calendarCells=Array.from({length:dayCount},(_,i)=>{
+  const a=midnight(month0,i),b=Math.min(midnight(a,1),end),key=dateKey(a);
+  const future=a>actualToday,available=a<end;
+  const report=available?summary(heat,a,b):null;
+  const value=report?.sum;
+  const estimated=available&&estimatedAt(a,b)>0;
+  const intensity=num(value)&&b>a?Math.min(1,value/(b-a)):0;
+  const marker=estimated&&num(value)?'*':'';
+  const label=num(value)?compactDuration(value)+marker:'—';
+  const title=key+' · '+(num(value)?duration(value)+(estimated?' (becsléssel)':''):future?'Jövőbeli nap':'Nincs teljes adat');
+  return '<button class="cal-day '+(a===today?'cal-selected ':'')+(num(value)?'cal-known':'cal-missing')+'" data-cal-date="'+key+'" '+(future?'disabled':'')+' style="--heat:'+(.09+intensity*.62).toFixed(3)+'" title="'+title+'" aria-label="'+title+'"><span>'+(i+1)+'</span><b>'+label+'</b></button>';
+ }).join('');
+ const calendar='<section><div class="bar"><strong>Fűtési naptár</strong><span>'+monthLabel+'</span></div><small>Napi kazánigény, óra:perc. Válassz egy napot a részletes statisztikához.</small><div class="calendar-grid">'+['H','K','Sze','Cs','P','Szo','V'].map(n=>'<div class="cal-weekday">'+n+'</div>').join('')+'<div style="grid-column:span '+Math.max(firstWeekday,1)+';display:'+(firstWeekday?'block':'none')+'"></div>'+calendarCells+'</div><small>* Becsült adatot tartalmaz · — Nincs teljes adat · A sötétebb/narancsosabb cella hosszabb fűtési arányt jelez.</small></section>';
+ const historyStart=midnight(today,-30);
+ const indoorHistory=this.ids.map(id=>intervals(rows(id),historyStart,end,s=>['unknown','unavailable'].includes(s.state)?null:s.attributes.current_temperature));
+ const targetHistory=this.ids.map(id=>intervals(rows(id),historyStart,end,s=>['unknown','unavailable'].includes(s.state)?null:s.attributes.temperature));
+ const previousBounds=Array.from({length:30},(_,i)=>[shift(today,-i-1),shift(end,-i-1)]);
+ const comparable=equivalentHeatingDays(heat,outdoor,indoorHistory,targetHistory,today,end,previousBounds);
+ const comparableAverage=comparable.matches.length?comparable.matches.reduce((total,p)=>total+p.time,0)/comparable.matches.length:null;
+ const comparableDifference=num(comparableAverage)&&comparableAverage>0?(comparable.current.time/comparableAverage-1)*100:null;
+ const percent=v=>Math.abs(v).toFixed(1).replace('.',',')+'%';
+ const weatherEfficiency='<section><strong>Fűtési idő hasonló időjárásban</strong><small>Az előző 30 nap azonos napszakai közül kültérben ±1 °C, a két zóna mért és célhőfokában külön-külön ±0,5 °C eltéréssel keresünk összevethető adatokat.</small>'+line('Egyező napok száma',comparable.matches.length)+line('Kiválasztott nap fűtési igénye',duration(comparable.current.time)+(estimatedToday?' (becsléssel)':''))+line('Hasonló napok átlagos fűtési igénye',duration(comparableAverage))+(num(comparableDifference)?'<p class="eff-result">'+(Math.abs(comparableDifference)<.05?'A fűtési idő azonos.':percent(comparableDifference)+(comparableDifference<0?' rövidebb':' hosszabb')+' fűtési igény.')+'</p>':'<p>Legalább 4 órányi megfelelő adat és hasonló korábbi időszak kell az összehasonlításhoz.</p>')+(comparable.matches.length?'<small>A hasonló napok: '+comparable.matches.map(p=>new Date(p.a).toLocaleDateString('hu-HU',{month:'short',day:'numeric'})+(estimatedAt(p.a,p.b)?'*':'')).join(', ')+(comparable.matches.some(p=>estimatedAt(p.a,p.b))?' · * becsléssel':'')+'.</small>':'')+'<small>Az átlaghőfokokhoz legalább 95% adatelérhetőség kell. Ez a fűtési idő összevetése, a tényleges energiafogyasztás ettől eltérhet.</small></section>';
  const cold=daily.filter(p=>num(p.temp)).sort((a,b)=>a.temp-b.temp)[0],long=daily.filter(p=>num(p.sum)).sort((a,b)=>b.sum-a.sum)[0],both=daily.filter(p=>num(p.temp)&&num(p.sum));
  const short=t=>new Date(t).toLocaleDateString('hu-HU',{month:'short',day:'numeric'});
  let relation='Legalább két eltérő hőmérsékletű nap szükséges.';
@@ -355,6 +407,7 @@ class HeatingStatisticsCard extends HTMLElement{
  @media(max-width:1240px){.charts{grid-template-columns:1fr}.outside .weather{height:180px}.split,.periods{grid-template-columns:1fr}.summary{grid-template-columns:1fr 1fr}.four{grid-template-columns:1fr 1fr}}
  @media(max-width:760px){.two,.summary{grid-template-columns:1fr}main{font-size:14px;padding:10px 0}.daily .row b{white-space:normal}.four section{padding:10px}.four big{font-size:23px}.four strong{font-size:15px}.summary{gap:9px}header strong{font-size:20px}.periods{gap:8px}.ring{max-width:148px}.mini{height:28px}.grid.four{gap:8px}}
  .four svg.tile{display:block;position:static;width:100%;height:auto;min-width:0}.four{gap:12px}@media(max-width:680px){.grid.four{grid-template-columns:1fr}} .outside{display:flex;flex-direction:column}.outside .weather{flex:1 0 165px;min-height:165px}.outside .air{margin:10px 0 18px}.rangeLabel{font-size:14px;color:#b9c9de;margin-top:8px}.extremes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}.extremes div{padding:10px 4px;background:#0d19296b;border:1px solid #ffffff0f;border-radius:12px;text-align:center}.extremes b{font-size:clamp(16px,1.35vw,23px);display:block;color:#6de1c6}.extremes div:first-child b{color:#48c6ff}.extremes div:last-child b{color:#ffab40}
+ .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0}.cal-weekday{text-align:center;font-size:12px;color:#b9c9de;font-weight:650}.calendar-grid button.cal-day{padding:8px 3px;min-width:0;display:grid;gap:5px;border-radius:7px;border:1px solid #ffffff18;text-align:center;font-size:13px;color:#f5f7fa;background:#202e40}.calendar-grid button.cal-known{background:rgba(239,144,41,var(--heat))}.calendar-grid button.cal-day b{font-size:12px;white-space:nowrap}.calendar-grid button.cal-selected{border:2px solid #83dcff}.calendar-grid button:disabled{opacity:.25;cursor:default}.eff-result{font-weight:650;color:#6de1c6}@media(max-width:400px){.calendar-grid{gap:3px}.calendar-grid button.cal-day b{font-size:10px}.calendar-grid button.cal-day{padding:5px 1px}}
  .residual{margin-top:16px;padding-top:12px;border-top:1px solid #42546a}.residual strong{color:#c6a4ff}.note{grid-column:1/-1;padding:0 6px}.two section{font-size:17px}.two small,.note{font-size:15px}.two strong{font-size:20px}.two .row{padding:9px 0}.two .ring{max-width:244px}.two .ring div{font-size:16px}.split{grid-template-columns:42% 1fr}.two .week small{font-size:14px}
  @media(max-width:1240px){.split{grid-template-columns:1fr}.two .ring{max-width:202px}.two section{font-size:16px}.outside .weather{flex-basis:190px}}
  @media(max-width:760px){.two section{font-size:15px}.two .ring{max-width:192px}.two strong{font-size:17px}.two small,.note{font-size:13px}.extremes{gap:4px}.two .week small{font-size:12px}.summary{font-size:14px}}
@@ -369,7 +422,7 @@ class HeatingStatisticsCard extends HTMLElement{
  <section class="daily"><strong>Mennyi ideig kértek fűtést a termosztátok${past?'':' ma'}?</strong>
  ${line('Földszint',observedDuration(day.totals[0],day.observedTotals[0]))+line('Emelet',observedDuration(day.totals[1],day.observedTotals[1]))+line(past?'Aznap összesen':'Ma '+clock(end)+'-ig',observedDuration(day.sum,day.observedSum))+line(past?'Előző nap':'Tegnap '+clock(until)+'-ig',duration(prior)+(prior!=null&&estimatedAt(yesterday,until)?' (becsléssel)':''))}
  <p>${day.sum==null||prior==null?'Az összehasonlításhoz még nincs elég adat.':Math.round(day.sum/60000)===Math.round(prior/60000)?'A két időtartam percre kerekítve azonos.':'A különbség '+duration(Math.abs(Math.round(day.sum/60000)-Math.round(prior/60000))*60000)+(prior?' ('+delta+')':day.sum>prior?' többlet':'')+'.'}</p>
- <small>Ha mindkét szint egyszerre kér fűtést, ezt az időt csak egyszer számoljuk bele az összesítésbe.</small></section>${split}<section><strong>Fűtési komfort</strong><small>A nap ismert hőmérsékleti adatai alapján. Ideális: a beállított hőfok ±0,5 °C-os tartományában.</small>${comfort}</section>${stats}<small class="note">A továbbmelegedést a fűtéskérés végétől a következő kérésig, legfeljebb két órán át figyeljük. Az átlagba csak a lezárt, hiánytalan mérések kerülnek bele. A napsütés és más hőforrások is emelhetik a hőmérsékletet.</small>${periods}${records}</div>
+ <small>Ha mindkét szint egyszerre kér fűtést, ezt az időt csak egyszer számoljuk bele az összesítésbe.</small></section>${split}<section><strong>Fűtési komfort</strong><small>A nap ismert hőmérsékleti adatai alapján. Ideális: a beállított hőfok ±0,5 °C-os tartományában.</small>${comfort}</section>${stats}<small class="note">A továbbmelegedést a fűtéskérés végétől a következő kérésig, legfeljebb két órán át figyeljük. Az átlagba csak a lezárt, hiánytalan mérések kerülnek bele. A napsütés és más hőforrások is emelhetik a hőmérsékletet.</small>${calendar}${weatherEfficiency}${periods}${records}</div>
  <small>Az időtartam a zónák igényét jelzi. A fűtési időstatisztikák 10 percnél rövidebb, azonos állapotokkal határolt kimaradásokat becsléssel pótolnak. A többi adathiány megmarad. A hőmérsékleti statisztika az elérhető mintákból készül.</small></main>`;
  for(const selector of ['.plot','.weather']){const plot=this.shadowRoot.querySelector(selector);if(!plot)continue;const tip=plot.querySelector('.tip'),guide=plot.querySelector('.guide');
  plot.onpointermove=plot.onpointerdown=e=>{
@@ -381,6 +434,7 @@ class HeatingStatisticsCard extends HTMLElement{
  plot.onpointerleave=()=>tip.hidden=guide.hidden=true;}
  this.shadowRoot.querySelector('input').onchange=e=>{let v=e.target.value;if(v&&v<=dateKey(Date.now())){this.date=v;this.data={};this.load()}};
  this.shadowRoot.querySelector('#now').onclick=()=>{this.date=null;this.data={};this.load()};
+ this.shadowRoot.querySelectorAll('[data-cal-date]').forEach(b=>b.onclick=()=>{this.date=b.dataset.calDate===dateKey(Date.now())?null:b.dataset.calDate;this.data={};this.load()});
  this.shadowRoot.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{this.days=+b.dataset.n;this.draw()})
  }
 }
