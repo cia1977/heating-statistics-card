@@ -1,0 +1,24 @@
+name: Heating statistics v20.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'cia1977/heating-statistics-card'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check and release the card
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file=heating-statistics-card.js
+          gh api "repos/$GITHUB_REPOSITORY/contents/$file?ref=$GITHUB_SHA" --jq .content | base64 -d > "$file"
+          test -s "$file"
+          node --check "$file"
+          gh release create v20.1.0 "$file" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Fűtési statisztika v20.1.0" --notes "A kártyák és grafikonok a rendelkezésre álló helyhez igazodnak az oldalsáv nyitásakor, átméretezéskor és mobilnézetben. A számítások és a meglévő beállítások változatlanok. A HACS-frissítés után töltsd újra az oldalt."
