@@ -161,7 +161,34 @@ class HeatingStatisticsCard extends HTMLElement{
  const estimatedText=ms=>ms>0&&ms<60000?tr("kevesebb mint 1 perc","less than 1 minute"):duration(ms);
  const temp=this.ids.map(id=>['current_temperature','temperature'].map(k=>intervals(rows(id),Math.min(start,end-D-H),end,s=>['unknown','unavailable'].includes(s.state)?null:s.attributes[k])));
  let vals=temp.flat().flatMap(a=>a.map(p=>p[2]).filter(num)),lo=Math.floor(Math.min(21,...vals)-.2),hi=Math.ceil(Math.max(22,...vals)+.2),y=v=>190*(hi-v)/(hi-lo);
- let fills='',paths='',labels='',bands='';
+ // Fill only the intersection of valid samples and recorded heat demand.
+ const activeHeat=rawHeat.map(series=>series.filter(([l,r])=>l<end&&r>start)
+  .map(([l,r,on])=>[Math.max(start,l),Math.min(end,r),on]));
+ const demandFills=temp.map(([measured,target],i)=>{
+  const series=[measured,target,activeHeat[i]],index=[0,0,0],polygons=[];
+  while(series.every((items,k)=>index[k]<items.length)){
+   const [a,b,c]=series.map((items,k)=>items[index[k]]);
+   const next=Math.min(a[1],b[1],c[1]);
+   const l=Math.max(start,a[0],b[0],c[0]),r=Math.min(end,next);
+   if(l<r&&c[2]===true&&num(a[2])&&num(b[2])&&a[2]!==b[2]){
+    polygons.push('M'+x(l)+' '+y(a[2])+'H'+x(r)+'V'+y(b[2])+'H'+x(l)+'Z');
+   }
+   if(next>=end)break;
+   series.forEach((items,k)=>{if(items[index[k]][1]===next)index[k]++});
+  }
+  return polygons.length?'<path class="demand-fill" d="'+polygons.join('')+'" fill="'+colors[i]+'" fill-opacity=".29"/>':'';
+ }).join('');
+ const ratios=activeHeat.map(series=>{
+  let active=0,known=0;
+  for(const [l,r,on] of series){
+   if(typeof on!=='boolean')continue;
+   known+=r-l;
+   if(on)active+=r-l;
+  }
+  return known?(100*active/known).toFixed(1).replace('.',english?'.':',')+'%'+
+   (known<end-start-1?' ('+tr("hiányos előzmények","incomplete history")+')':''):'—';
+ });
+ let paths='',labels='',bands='';
  for(let i=0;i<5;i++){
  let t=new Date(start+i*(end-start)/4);
  labels+='<span>'+ (this.days===1?t.toLocaleTimeString(tr("hu-HU","en-GB"),{hour:'2-digit',minute:'2-digit'}):t.toLocaleDateString(tr("hu-HU","en-GB"),{month:'2-digit',day:'2-digit'}))+'</span>'
@@ -180,7 +207,7 @@ class HeatingStatisticsCard extends HTMLElement{
  const flush=()=>{
  if(!pts.length)return; if(prev!=null&&pts.at(-1)[0]<x(prev))pts.push([x(prev),y(lastV)]);
  let part=curve(pts);
- d+=part;fills+='<path d="'+part+'V190H'+pts[0][0]+'Z" fill="url(#wash'+i+')"/>';pts=[]
+ d+=part;pts=[]
  };
  for(let [l,r,v] of line){
  if(r<=start)continue;l=Math.max(l,start);
@@ -460,7 +487,9 @@ class HeatingStatisticsCard extends HTMLElement{
  <section><div class="bar"><strong>${tr("Beltéri hőmérséklet","Indoor temperature") }</strong><div>${[1,7,30].map(n=>'<button class="'+(n===this.days?'sel':'')+'" data-n="'+n+'">'+(n===1?tr("24 óra","24 hours"):n+tr(" nap"," days"))+'</button>').join(' ')}</div></div>
  <p><span style="color:#ffab40">${tr("● Földszint","● Ground floor") }</span>　<span style="color:#48c6ff">${tr("● Emelet","● Upper floor")}</span>　${tr("┄ Célérték","┄ Target") }</p><p>${tr("Simított görbe","Smoothed curve") } · ${this.days===1?tr("10 perces","10-minute"):this.days===7?tr("30 perces","30-minute"):tr("2 órás","2-hour")}${tr(" átlagok · Érintésre a mért érték látszik"," averages · Tap to see measured values") }</p>
  ${this.busy?tr("Betöltés…","Loading…"):this.error?tr("Az előzmények nem érhetők el. Ellenőrizd a History integrációt és a hozzáférést.","History unavailable. Check the History integration and access."):''}
- <div class="plot">${[0,1,2,3,4].map(i=>'<div class="tick" style="top:'+i*25+'%"><span>'+fmt(hi-i*(hi-lo)/4)+'</span></div>').join('')}<svg viewBox="0 0 1000 190" preserveAspectRatio="none"><defs>${colors.map((c,i)=>'<linearGradient id="wash'+i+'" x2="0%" y2="100%"><stop stop-color="'+c+'" stop-opacity=".19"/><stop offset="1" stop-color="'+c+'" stop-opacity=".01"/></linearGradient>').join('')}</defs>${fills}${paths}</svg><div class="guide" hidden></div><div class="tip" hidden></div></div><div class="axis">${labels}</div>${bands}
+ <div class="plot">${[0,1,2,3,4].map(i=>'<div class="tick" style="top:'+i*25+'%"><span>'+fmt(hi-i*(hi-lo)/4)+'</span></div>').join('')}<svg viewBox="0 0 1000 190" preserveAspectRatio="none">${demandFills}${paths}</svg><div class="guide" hidden></div><div class="tip" hidden></div></div><div class="axis">${labels}</div>${bands}
+ <small>${tr("A színezett sáv a mért és célhőfok közötti eltérést jelzi, rögzített fűtésigény alatt.","The fill marks the gap between measured and target temperature during recorded demand.")}</small>
+ <p>${ratios.map((ratio,i)=>'<span style="color:'+colors[i]+'">'+names[i]+' · '+tr("Fűtésigény az ismert időben: ","Demand in observed time: ")+ratio+'</span>').join(' · ')}</p>
  <small>${tr("* Legalább egy zóna fűtést kér · Sraffozás = adathiány","* At least one zone demands heat · Hatching = missing data") }</small></section>
  <section class="outside"><div class="bar"><strong>${tr("Kültéri hőmérséklet","Outdoor temperature") }</strong><small>${tr("Simított görbe","Smoothed curve") } · ${this.days===1?tr("24 óra","24 hours"):this.days+tr(" nap"," days")}</small></div><div class="air"><div><small>${past?tr("Napi átlag","Daily average"):tr("Ma ","Today until ")+clock(end)+tr("-ig","")}</small><b>${fmt(av)}</b></div><div><small>${past?tr("Előző napi átlag","Previous day average"):tr("Tegnap ","Yesterday until ")+clock(until)+tr("-ig","")}</small><b>${fmt(old)}</b></div><span>${comparison}</span></div>${outside}<div class="rangeLabel">${past?this.date:tr("Ma éjféltől ","Today from midnight to ")+clock(end)+tr("-ig","")}</div>${extremes}</section></div>
  <div class="grid two"><section><strong>${tr("Napi fűtési idő (óra)","Daily heating time (hours)") }</strong><div class="week">${week.map((v,i)=>'<div><small>'+(v==null?'—':(v/H).toFixed(1).replace('.',english?'.':','))+'</small><b style="height:'+100*v/Math.max(H,...week)+'px"></b>'+new Date(midnight(today,i-6)).toLocaleDateString(tr("hu-HU","en-GB"),{weekday:'short'})+'</div>').join('')}</div></section>
@@ -473,7 +502,13 @@ class HeatingStatisticsCard extends HTMLElement{
  plot.onpointermove=plot.onpointerdown=e=>{
  let rect=plot.getBoundingClientRect(),px=Math.max(0,Math.min(rect.width,e.clientX-rect.left)),t=Math.min(end-1,start+(end-start)*px/rect.width);
  const read=a=>a.find(([l,r])=>l<=t&&t<r)?.[2];
- tip.textContent=selector==='.weather'?new Date(t).toLocaleString(tr("hu-HU","en-GB"),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' · '+fmt(read(outdoor)):new Date(t).toLocaleString(tr("hu-HU","en-GB"),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+tr(" · mért / cél"," · measured / target")+temp.map(([a,b],i)=>'\n'+names[i]+'   '+fmt(read(a))+' / '+fmt(read(b))).join('')+tr("\nKültér   ","\nOutdoors   ")+fmt(read(outdoor));
+ tip.textContent=selector==='.weather'?new Date(t).toLocaleString(tr("hu-HU","en-GB"),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+' · '+fmt(read(outdoor)):new Date(t).toLocaleString(tr("hu-HU","en-GB"),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})+tr(" · mért / cél"," · measured / target")+temp.map(([a,b],i)=>{
+  const actual=read(a),target=read(b),requested=read(rawHeat[i]);
+  const status=requested===true?tr("Fűtést kér","Heat requested"):requested===false?tr("Nincs igény","No demand"):tr("Nincs adat","No data");
+  const difference=num(actual)&&num(target)?target-actual:null;
+  return '\n'+names[i]+'   '+fmt(actual)+' / '+fmt(target)+' · '+status+
+   (difference==null?'':'\n'+tr("Cél − mért: ","Target − measured: ")+(difference>=.05?'+':'')+fmt(difference));
+ }).join('')+tr("\nKültér   ","\nOutdoors   ")+fmt(read(outdoor));
  tip.hidden=guide.hidden=false;guide.style.left=px+'px';tip.style.left=Math.max(-48,Math.min(rect.width-tip.offsetWidth,px>rect.width/2?px-tip.offsetWidth-10:px+10))+'px'
  };
  plot.onpointerleave=()=>tip.hidden=guide.hidden=true;}
