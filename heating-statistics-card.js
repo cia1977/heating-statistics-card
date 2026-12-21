@@ -339,7 +339,7 @@ class HeatingStatisticsCard extends HTMLElement{
  dots.forEach((v,k)=>{if(!num(v)){finish();return}pts.push([18+k*3.375,Y(v)])});finish();
  if(num(dots[96]))chart+='<circle cx="342" cy="'+Y(dots[96])+'" r="7" fill="'+color+'" opacity=".16"/><circle cx="342" cy="'+Y(dots[96])+'" r="3.3" fill="'+color+'"/>';
  let tag=status?'<rect x="215" y="15" width="128" height="26" rx="13" fill="'+color+'" opacity=".11"/>'+labelAt(279,33,12.5,status,color,600,'middle'):'';
- return '<svg class="tile" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 184" role="img" aria-label="'+[label,value,detail,status].join(' ')+'" font-family="DejaVu Sans, sans-serif"><defs><linearGradient id="'+id+'" x2="0%" y2="100%"><stop stop-color="'+color+'" stop-opacity=".34"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs><rect x="1" y="1" width="358" height="182" rx="19" fill="#152237" stroke="#304058"/><rect x="16" y="12" width="33" height="33" rx="11" fill="'+color+'" opacity=".12"/><path transform="translate(21 16)" stroke-linecap="round" stroke-linejoin="round" d="'+icons[i]+'" stroke-width="1.8" stroke="'+color+'" fill="none"/>'+labelAt(59,34,17,label,'#f1f5ff',700)+tag+labelAt(17,87,value.length>9?26:33,value,color,700)+labelAt(342,84,13,detail,'#c7d4e5',500,'end')+chart+labelAt(18,172,11,vals.length?tr("24 órája","24 hours ago"):tr("Nincs előzmény","No history"),'#9fadc3')+labelAt(180,172,11,i===3?tr("Simított igény","Smoothed demand"):tr("Órás átlag","Hourly average"),'#acbbd1',500,'middle')+labelAt(342,172,11,past?tr("Nap vége","End of day"):tr("Most","Now"),'#9fadc3',500,'end')+'</svg>'
+ return '<svg class="tile" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 184" role="img" aria-label="'+[label,value,detail,status].join(' ')+'" font-family="DejaVu Sans, sans-serif"><defs><linearGradient id="'+id+'" x2="0%" y2="100%"><stop stop-color="'+color+'" stop-opacity=".34"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs><rect x="1" y="1" width="358" height="182" rx="24" fill="#0f1115" fill-opacity=".81" stroke="#ffffff" stroke-opacity=".14"/><rect x="16" y="12" width="33" height="33" rx="11" fill="'+color+'" opacity=".12"/><path transform="translate(21 16)" stroke-linecap="round" stroke-linejoin="round" d="'+icons[i]+'" stroke-width="1.8" stroke="'+color+'" fill="none"/>'+labelAt(59,34,17,label,'#f1f5ff',700)+tag+labelAt(17,87,value.length>9?26:33,value,color,700)+labelAt(342,84,13,detail,'#c7d4e5',500,'end')+chart+labelAt(18,172,11,vals.length?tr("24 órája","24 hours ago"):tr("Nincs előzmény","No history"),'#9fadc3')+labelAt(180,172,11,i===3?tr("Simított igény","Smoothed demand"):tr("Órás átlag","Hourly average"),'#acbbd1',500,'middle')+labelAt(342,172,11,past?tr("Nap vége","End of day"):tr("Most","Now"),'#9fadc3',500,'end')+'</svg>'
  }
  let signals=this.ids.map((id,i)=>past?heat[i].at(-1)?.[2]:demand(states[this.ext[i]||id],!!this.ext[i]));
  let active=signals.includes(true)?tr("Aktív","Active"):signals.includes(null)?tr("Nincs adat","No data"):tr("Inaktív","Inactive");
@@ -459,14 +459,16 @@ class HeatingStatisticsCard extends HTMLElement{
  this.shadowRoot.innerHTML=`<style>
  :host{display:block;container-type:inline-size;min-width:0;background:transparent;color:#f1f5fb;font:15px/1.5 system-ui;min-height:100vh}
  main{margin:auto}h2{font-size:clamp(20px,3cqw,30px);margin:0 0 16px}
- section{background:linear-gradient(125deg,#1b293d,#131e30);border:1px solid #304057;border-radius:20px;padding:18px;min-width:0}
+ section{background:rgba(15,17,21,.81);border:1px solid rgba(255,255,255,.14);
+ border-radius:clamp(20px,2.1cqw,36px);
+ box-shadow:inset 0 1px 5px #ffffff12,inset 0 -2px 6px #ffffff06,0 3px 12px #0002;padding:18px;min-width:0}
  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}.two{grid-template-columns:1fr 1fr;margin-top:14px}
  big,strong{display:block;font-weight:650}big{font-size:32px}strong{font-size:18px}
  .row,.axis,.bar{display:flex;align-items:center;justify-content:space-between;gap:6px}.row{padding:7px 0;border-bottom:1px solid #ffffff12}.bar{flex-wrap:wrap}
  button{background:#283952;color:white;border:0;border-radius:10px;padding:9px;cursor:pointer}button.sel{background:#506a8c}
  small,.axis,p{color:#b4c3d7;font-size:13px}.plot{margin:22px 0 0 64px;position:relative;height:190px}
  .tick{position:absolute;width:100%;border-top:1px solid #ffffff23}.tick span{position:absolute;right:101%;white-space:nowrap;transform:translateY(-50%)}
- svg{position:absolute;width:100%;height:100%}.axis{margin:10px 0 12px 64px}.band{display:grid;grid-template-columns:64px 1fr;align-items:center;margin-top:7px}.band div{height:12px;border-radius:6px;overflow:hidden;position:relative;background:repeating-linear-gradient(45deg,#192638,#192638 4px,#49526a 5px)}i{position:absolute;height:100%}
+ svg{position:absolute;width:100%;height:100%}.axis{margin:10px 0 12px 64px}.band{display:grid;grid-template-columns:64px 1fr;align-items:center;margin-top:7px}.band div{height:12px;border-radius:6px;overflow:hidden;position:relative;background:repeating-linear-gradient(45deg,#202226,#202226 4px,#494c52 5px)}i{position:absolute;height:100%}
  .week{display:flex;justify-content:space-around;align-items:end;height:155px;text-align:center}.week b{display:block;background:#ffab40;border-radius:6px 6px 0 0;margin:4px auto;width:72%}
  .plot{height:clamp(225px,25cqw,318px);margin-top:30px;touch-action:pan-y}.tick{border-top:1px dashed #a3bdd326;font-size:13px;color:#b8cadd}.axis{margin:14px 0 22px 64px}.band{margin-top:12px}.band div{height:9px}.band i{border-radius:8px}.band+small{display:block;margin-top:12px}
  .week{height:174px;background:repeating-linear-gradient(to top,transparent 0 31px,#94bade17 31px 32px);background-position:0 -29px}.week>div{flex:1}.week b{width:53%;max-width:48px;background:linear-gradient(#ffca78,#ef9029);border-radius:8px 8px 3px 3px;margin:6px auto}.week small{color:#f6f7fa;font-weight:600}.week>div:last-child b{background:linear-gradient(#88dcff,#299ada)}
@@ -526,6 +528,18 @@ class HeatingStatisticsCard extends HTMLElement{
   .two .ring{max-width:170px}
   .insight-zone{padding:8px}
  }
+ .bar>div{background:rgba(16,18,22,.88);border:1px solid #ffffff1f;border-radius:28px;box-shadow:inset 0 1px 4px #ffffff0e}
+ .bar input,.bar button{border-radius:24px;color:#f5f6fa}
+ .bar input{background:#ffffff0b;border-color:#ffffff20}
+ .bar button.sel{background:#ffead1;color:#262327}
+ .ring div,.tip{background:#16181d}
+ .insight-zone,.insight-metrics div,.insight-row,.extremes div{background:#0d0f134d;border-color:#ffffff21}
+ .tick{border-top:1px solid #ffffff29}
+ .track{background:#ffffff1a}
+ .row,.residual{border-color:#ffffff20}
+ .two strong,section>strong{font-weight:500}
+ small,.axis,p,.tick,.cal-weekday{color:#d2d6dc}
+ .note,main>small,header>strong{text-shadow:0 1px 4px #000}
  </style><main><header class="bar"><strong>${tr("Fűtési statisztika","Heating statistics") }</strong><div><input aria-label="${tr("Kiválasztott nap","Selected day") }" type="date" max="${dateKey(Date.now())}" value="${past?this.date:dateKey(Date.now())}"> <button id="now"${tr(">Ma</button>",">Today</button>") }</div></header>${past?tr("<p>Nap végi állapotok · ","<p>End-of-day states · ")+this.date+'</p>':''}<div class="grid four">${top}${tile(2,tr("Kültér","Outdoors"),fmt(out?.attributes.temperature??Number(out?.state)),tr("Átlag ","Average ")+fmt(av),past?tr("Aznap","Selected day"):tr("Ma","Today"),outdoor)}${boiler}</div>${overview}<div class="charts">
  <section><div class="bar"><strong>${tr("Beltéri hőmérséklet","Indoor temperature") }</strong><div>${[1,7,30].map(n=>'<button class="'+(n===this.days?'sel':'')+'" data-n="'+n+'">'+(n===1?tr("24 óra","24 hours"):n+tr(" nap"," days"))+'</button>').join(' ')}</div></div>
  <p><span style="color:#ffab40">${tr("● Földszint","● Ground floor") }</span>　<span style="color:#48c6ff">${tr("● Emelet","● Upper floor")}</span>　${tr("┄ Célérték","┄ Target") }</p><p>${tr("Simított görbe","Smoothed curve") } · ${this.days===1?tr("10 perces","10-minute"):this.days===7?tr("30 perces","30-minute"):tr("2 órás","2-hour")}${tr(" átlagok · Érintésre a mért érték látszik"," averages · Tap to see measured values") }</p>
