@@ -121,7 +121,7 @@ function afterHeat(signals,temps,dayStart,end){
  return {done,current}
 }
 class HeatingStatisticsCard extends HTMLElement{
- setConfig(c){this.c=c;this.ids=[c.foldszint,c.emelet];this.ext=[c.foldszint_jel,c.emelet_jel];this.days=1;this.data={};this.attachShadowIfNeeded();this.last=0;this.seq=0}
+ setConfig(c){this.c=c;this.aqara=c.aqara_radiator ?? 'climate.aqara_radiator_thermostat_e1';this.ids=[c.foldszint,c.emelet];this.ext=[c.foldszint_jel,c.emelet_jel];this.days=1;this.data={};this.attachShadowIfNeeded();this.last=0;this.seq=0}
  attachShadowIfNeeded(){if(!this.shadowRoot)this.attachShadow({mode:'open'})}
  connectedCallback(){this.timer=setInterval(()=>this.load(),60000);if(this.h)this.load()}
  disconnectedCallback(){clearInterval(this.timer)}
@@ -130,7 +130,7 @@ class HeatingStatisticsCard extends HTMLElement{
  async load(){
  if(!this.h||!this.c)return;
  let token=++this.seq,now=this.until(),start=midnight(now-1,-63);this.last=Date.now();
- this.watch=[...new Set([...this.ids,...this.ext,this.c.kulter].filter(Boolean))];this.busy=!Object.keys(this.data).length;if(this.busy)this.draw();
+ this.watch=[...new Set([...this.ids,...this.ext,this.c.kulter,(this.h.states[this.aqara] ? this.aqara : null)].filter(Boolean))];this.busy=!Object.keys(this.data).length;if(this.busy)this.draw();
  try{
  let data={},iso=t=>new Date(t).toISOString();
  for(let t=start;t<now;t+=8*D){
@@ -406,6 +406,31 @@ class HeatingStatisticsCard extends HTMLElement{
  return tr("<div class=\"residual\"><strong>Továbbmelegedés</strong>","<div class=\"residual\"><strong>Residual heating</strong>")+line(tr("Átlagos emelkedés","Average temperature rise"),done.length?plus(mean)+' · '+done.length+(english?(done.length===1?' measurement':' measurements'):' mérés'):'—')+
  (last?line((current?tr("Folyamatban","In progress"):tr("Legutóbb","Latest"))+' · '+(english?'peak since '+clock(last.off):clock(last.off)+' óta mért csúcs'),fmt(last.peak)+' ('+plus(last.gain)+')')+'<small>'+(english?fmt(last.base)+' at '+clock(last.off)+'.':clock(last.off)+'-kor '+fmt(last.base)+' volt.')+(last.gain>0?(english?' Peak reached at '+clock(last.at)+'.':' A csúcsot '+clock(last.at)+'-kor érte el.'):tr(" Nem emelkedett a hőmérséklet."," Temperature did not rise."))+'</small>':tr("<small>Még nincs értékelhető mérés ezen a napon.</small>","<small>No usable measurements on this day yet.</small>"))+'</div>'
  }
+ const radiatorRequest=(state,active)=>{
+  if(!state||['unknown','unavailable'].includes(state.state))return null;
+  if(state.state!=='heat')return false;
+  const {current_temperature:current,temperature:target}=state.attributes||{};
+  return num(current)&&num(target)?(active===true?current<target:current<=target-0.5):null;
+ };
+ const aqaraRows=rows(this.aqara);
+ let aqaraActive=null;
+ const aqaraHistory=intervals(aqaraRows,midnight(today,-63),end,state=>{
+  aqaraActive=radiatorRequest(state,aqaraActive);
+  return aqaraActive;
+ });
+ const requests=[...rawHeat,aqaraHistory];
+ const currentRequests=[...this.ids.map((id,i)=>demand(states[this.ext[i]||id],!!this.ext[i])),
+  radiatorRequest(states[this.aqara],aqaraActive)];
+ const requestPanel=states[this.aqara]||aqaraRows.length?
+  '<section class="request-sources"><strong>'+tr('Fűtési igény forrása','Heat request sources')+'</strong>'+
+  [...names,tr('Aqara E1 · számított','Aqara E1 · calculated')].map((name,i)=>{
+   const history=clip(requests[i],today,end);
+   const active=past?history.at(-1)?.[2]:currentRequests[i];
+   const status=active==null?tr('Nincs adat','No data'):active?tr('Fűtést kér','Heat requested'):tr('Nincs igény','No demand');
+   const known=history.some(([, ,value])=>value!=null);
+   const time=history.reduce((sum,[from,to,value])=>sum+(value===true?to-from:0),0);
+   return line(name,status+(known?' · '+duration(time):''));
+  }).join('')+'<small>'+tr('A kiválasztott napon rögzített igényidő. Egy időben több forrás is kérhet fűtést.','Recorded request time for the selected day. Requests may overlap.')+'</small></section>':'';
  let top=this.ids.map((id,i)=>{
  let s=past?rows(id).at(-1):states[id],v=past?heat[i].at(-1)?.[2]:demand(states[this.ext[i]||id],!!this.ext[i]);
  return tile(i,names[i],fmt(s?.attributes.current_temperature),tr("Cél ","Target ")+fmt(s?.attributes.temperature),v==null?tr("Nincs jel","No signal"):v?tr("Fűtést kér","Heating"):tr("Nincs igény","No demand"),temp[i][0])
@@ -464,6 +489,7 @@ class HeatingStatisticsCard extends HTMLElement{
  box-shadow:inset 0 1px 5px #ffffff12,inset 0 -2px 6px #ffffff06,0 3px 12px #0002;padding:18px;min-width:0}
  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}.two{grid-template-columns:1fr 1fr;margin-top:14px}
  big,strong{display:block;font-weight:650}big{font-size:32px}strong{font-size:18px}
+ .request-sources{margin-bottom:14px}
  .row,.axis,.bar{display:flex;align-items:center;justify-content:space-between;gap:6px}.row{padding:7px 0;border-bottom:1px solid #ffffff12}.bar{flex-wrap:wrap}
  button{background:#283952;color:white;border:0;border-radius:10px;padding:9px;cursor:pointer}button.sel{background:#506a8c}
  small,.axis,p{color:#b4c3d7;font-size:13px}.plot{margin:22px 0 0 64px;position:relative;height:190px}
@@ -540,7 +566,7 @@ class HeatingStatisticsCard extends HTMLElement{
  .two strong,section>strong{font-weight:500}
  small,.axis,p,.tick,.cal-weekday{color:#d2d6dc}
  .note,main>small,header>strong{text-shadow:0 1px 4px #000}
- </style><main><header class="bar"><strong>${tr("Fűtési statisztika","Heating statistics") }</strong><div><input aria-label="${tr("Kiválasztott nap","Selected day") }" type="date" max="${dateKey(Date.now())}" value="${past?this.date:dateKey(Date.now())}"> <button id="now"${tr(">Ma</button>",">Today</button>") }</div></header>${past?tr("<p>Nap végi állapotok · ","<p>End-of-day states · ")+this.date+'</p>':''}<div class="grid four">${top}${tile(2,tr("Kültér","Outdoors"),fmt(out?.attributes.temperature??Number(out?.state)),tr("Átlag ","Average ")+fmt(av),past?tr("Aznap","Selected day"):tr("Ma","Today"),outdoor)}${boiler}</div>${overview}<div class="charts">
+ </style><main><header class="bar"><strong>${tr("Fűtési statisztika","Heating statistics") }</strong><div><input aria-label="${tr("Kiválasztott nap","Selected day") }" type="date" max="${dateKey(Date.now())}" value="${past?this.date:dateKey(Date.now())}"> <button id="now"${tr(">Ma</button>",">Today</button>") }</div></header>${past?tr("<p>Nap végi állapotok · ","<p>End-of-day states · ")+this.date+'</p>':''}<div class="grid four">${top}${tile(2,tr("Kültér","Outdoors"),fmt(out?.attributes.temperature??Number(out?.state)),tr("Átlag ","Average ")+fmt(av),past?tr("Aznap","Selected day"):tr("Ma","Today"),outdoor)}${boiler}</div>${requestPanel}${overview}<div class="charts">
  <section><div class="bar"><strong>${tr("Beltéri hőmérséklet","Indoor temperature") }</strong><div>${[1,7,30].map(n=>'<button class="'+(n===this.days?'sel':'')+'" data-n="'+n+'">'+(n===1?tr("24 óra","24 hours"):n+tr(" nap"," days"))+'</button>').join(' ')}</div></div>
  <p><span style="color:#ffab40">${tr("● Földszint","● Ground floor") }</span>　<span style="color:#48c6ff">${tr("● Emelet","● Upper floor")}</span>　${tr("┄ Célérték","┄ Target") }</p><p>${tr("Simított görbe","Smoothed curve") } · ${this.days===1?tr("10 perces","10-minute"):this.days===7?tr("30 perces","30-minute"):tr("2 órás","2-hour")}${tr(" átlagok · Érintésre a mért érték látszik"," averages · Tap to see measured values") }</p>
  ${this.busy?tr("Betöltés…","Loading…"):this.error?tr("Az előzmények nem érhetők el. Ellenőrizd a History integrációt és a hozzáférést.","History unavailable. Check the History integration and access."):''}
