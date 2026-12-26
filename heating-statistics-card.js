@@ -130,7 +130,7 @@ class HeatingStatisticsCard extends HTMLElement{
  async load(){
  if(!this.h||!this.c)return;
  let token=++this.seq,now=this.until(),start=midnight(now-1,-63);this.last=Date.now();
- this.watch=[...new Set([...this.ids,...this.ext,this.c.kulter,(this.h.states[this.aqara] ? this.aqara : null)].filter(Boolean))];this.busy=!Object.keys(this.data).length;if(this.busy)this.draw();
+ this.watch=[...new Set([...this.ids,...this.ext,this.c.kulter,(this.h.states['input_boolean.aqara_e1_inditasi_parancs']?'input_boolean.aqara_e1_inditasi_parancs':null),(this.h.states[this.aqara] ? this.aqara : null)].filter(Boolean))];this.busy=!Object.keys(this.data).length;if(this.busy)this.draw();
  try{
  let data={},iso=t=>new Date(t).toISOString();
  for(let t=start;t<now;t+=8*D){
@@ -421,6 +421,11 @@ class HeatingStatisticsCard extends HTMLElement{
  const requests=[...rawHeat,aqaraHistory];
  const currentRequests=[...this.ids.map((id,i)=>demand(states[this.ext[i]||id],!!this.ext[i])),
   radiatorRequest(states[this.aqara],aqaraActive)];
+ const aqaraCommandId='input_boolean.aqara_e1_inditasi_parancs';
+ const commandRows=rows(aqaraCommandId);
+ const sent=commandRows.filter((state,index)=>state.state==='on'&&commandRows[index-1]?.state==='off'&&
+  Date.parse(state.last_updated)>=today&&Date.parse(state.last_updated)<end).length;
+ const commandLine=commandRows.length?line(tr('Aqara E1 · elküldött indítási parancs','Aqara E1 · start commands sent'),sent):'';
  const requestPanel=states[this.aqara]||aqaraRows.length?
   '<section class="request-sources"><strong>'+tr('Fűtési igény forrása','Heat request sources')+'</strong>'+
   [...names,tr('Aqara E1 · számított','Aqara E1 · calculated')].map((name,i)=>{
@@ -430,7 +435,7 @@ class HeatingStatisticsCard extends HTMLElement{
    const known=history.some(([, ,value])=>value!=null);
    const time=history.reduce((sum,[from,to,value])=>sum+(value===true?to-from:0),0);
    return line(name,status+(known?' · '+duration(time):''));
-  }).join('')+'<small>'+tr('A kiválasztott napon rögzített igényidő. Egy időben több forrás is kérhet fűtést.','Recorded request time for the selected day. Requests may overlap.')+'</small></section>':'';
+  }).join('')+commandLine+'<small>'+tr('A kiválasztott napon rögzített igényidő. Egy időben több forrás is kérhet fűtést.','Recorded request time for the selected day. Requests may overlap.')+'</small></section>':'';
  let top=this.ids.map((id,i)=>{
  let s=past?rows(id).at(-1):states[id],v=past?heat[i].at(-1)?.[2]:demand(states[this.ext[i]||id],!!this.ext[i]);
  return tile(i,names[i],fmt(s?.attributes.current_temperature),tr("Cél ","Target ")+fmt(s?.attributes.temperature),v==null?tr("Nincs jel","No signal"):v?tr("Fűtést kér","Heating"):tr("Nincs igény","No demand"),temp[i][0])
