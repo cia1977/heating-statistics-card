@@ -1,5 +1,11 @@
 # Fűtési statisztika
 
+**v20.2.0 · Casa Glass**
+
+Casa Glass üvegkártyák és arany időszakválasztó. A grafikonok színei és a fűtési számítások változatlanok.
+
+HACS-frissítés után töltsd újra a műszerfalat. A meglévő YAML használható.
+
 Két zónás, helyi Home Assistant műszerfal-kártya, a V18 funkcióival. Magyar és angol nyelven.
 
 ## Telepítés HACS segítségével

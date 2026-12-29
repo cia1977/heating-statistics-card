@@ -1,4 +1,4 @@
-name: Heating statistics v20.1.1
+name: Heating statistics v20.2.0
 on:
   push:
     branches: [main]
@@ -21,4 +21,4 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/contents/$file?ref=$GITHUB_SHA" --jq .content | base64 -d > "$file"
           test -s "$file"
           node --check "$file"
-          gh release create v20.1.1 "$file" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Fűtési statisztika v20.1.1" --notes "Az Energia nézethez illő, áttetsző grafitszürke kártyák és lekerekített dátumválasztó. A HACS-frissítés után töltsd újra az oldalt. A számítások változatlanok."
+          gh release create v20.2.0 "$file" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Fűtési statisztika v20.2.0" --notes "Casa Glass üvegkártyák és arany időszakválasztó. A grafikonok színei és a fűtési számítások változatlanok. HACS-frissítés után töltsd újra a műszerfalat. A meglévő YAML használható."
