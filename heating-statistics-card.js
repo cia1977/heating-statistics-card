@@ -540,7 +540,35 @@ class HeatingStatisticsCard extends HTMLElement{
  .two strong,section>strong{font-weight:500}
  small,.axis,p,.tick,.cal-weekday{color:#d2d6dc}
  .note,main>small,header>strong{text-shadow:0 1px 4px #000}
- </style><main><header class="bar"><strong>${tr("Fűtési statisztika","Heating statistics") }</strong><div><input aria-label="${tr("Kiválasztott nap","Selected day") }" type="date" max="${dateKey(Date.now())}" value="${past?this.date:dateKey(Date.now())}"> <button id="now"${tr(">Ma</button>",">Today</button>") }</div></header>${past?tr("<p>Nap végi állapotok · ","<p>End-of-day states · ")+this.date+'</p>':''}<div class="grid four">${top}${tile(2,tr("Kültér","Outdoors"),fmt(out?.attributes.temperature??Number(out?.state)),tr("Átlag ","Average ")+fmt(av),past?tr("Aznap","Selected day"):tr("Ma","Today"),outdoor)}${boiler}</div>${overview}<div class="charts">
+ 
+/* Casa Glass */
+:host {
+  --cg-surface: radial-gradient(ellipse at 23% -18%, #ffffff44, transparent 58%),
+    linear-gradient(148deg, #303035ed, #141418ed 76%);
+  --cg-gold: radial-gradient(ellipse at 25% -15%, #fff3cc66, transparent 58%),
+    linear-gradient(145deg, #965f1d, #412506);
+  --cg-rim: inset 0 2px 3px #ffffff65, inset 0 -4px 10px #0005,
+    inset 0 0 0 3px #ffffff08, 0 5px 14px #0003;
+}
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 2px solid #ffdb97; outline-offset: -3px;
+}
+section, .four svg.tile, .bar > div {
+  background: var(--cg-surface); border: 1px solid #fff0d64d;
+  border-radius: 26px; box-shadow: var(--cg-rim); color: #fffaf4;
+}
+.bar button.sel {
+  background: var(--cg-gold); border-color: #ffda8b; color: #fff9eb;
+  box-shadow: var(--cg-rim), inset 0 0 18px #ffce742e;
+}
+
+.four svg.tile { border: 0; border-radius: 6.7% / 13%; }
+.four svg.tile > rect:first-of-type { fill: transparent; stroke: #fff0d6; stroke-opacity: .38; }
+.bar > div { background: #17171bf2; }
+.insight-zone, .extremes div { border-radius: 16px; background: #10101587; }
+section .plot { background: linear-gradient(transparent, #090a1026); }
+@container (max-width: 700px) { section { border-radius: 19px; } }
+</style><main><header class="bar"><strong>${tr("Fűtési statisztika","Heating statistics") }</strong><div><input aria-label="${tr("Kiválasztott nap","Selected day") }" type="date" max="${dateKey(Date.now())}" value="${past?this.date:dateKey(Date.now())}"> <button id="now"${tr(">Ma</button>",">Today</button>") }</div></header>${past?tr("<p>Nap végi állapotok · ","<p>End-of-day states · ")+this.date+'</p>':''}<div class="grid four">${top}${tile(2,tr("Kültér","Outdoors"),fmt(out?.attributes.temperature??Number(out?.state)),tr("Átlag ","Average ")+fmt(av),past?tr("Aznap","Selected day"):tr("Ma","Today"),outdoor)}${boiler}</div>${overview}<div class="charts">
  <section><div class="bar"><strong>${tr("Beltéri hőmérséklet","Indoor temperature") }</strong><div>${[1,7,30].map(n=>'<button class="'+(n===this.days?'sel':'')+'" data-n="'+n+'">'+(n===1?tr("24 óra","24 hours"):n+tr(" nap"," days"))+'</button>').join(' ')}</div></div>
  <p><span style="color:#ffab40">${tr("● Földszint","● Ground floor") }</span>　<span style="color:#48c6ff">${tr("● Emelet","● Upper floor")}</span>　${tr("┄ Célérték","┄ Target") }</p><p>${tr("Simított görbe","Smoothed curve") } · ${this.days===1?tr("10 perces","10-minute"):this.days===7?tr("30 perces","30-minute"):tr("2 órás","2-hour")}${tr(" átlagok · Érintésre a mért érték látszik"," averages · Tap to see measured values") }</p>
  ${this.busy?tr("Betöltés…","Loading…"):this.error?tr("Az előzmények nem érhetők el. Ellenőrizd a History integrációt és a hozzáférést.","History unavailable. Check the History integration and access."):''}
